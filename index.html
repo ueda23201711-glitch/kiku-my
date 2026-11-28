@@ -1429,7 +1429,7 @@ function vbkRestoreUi() {
     });
 }
 // クラウドの単語データを読む。クラウドが空で、端末に単語があれば自動で保存する
-const APP_BUILD = '11-29e';   // 画面に出す版（どの版が動いているか確かめるため）
+const APP_BUILD = '11-29f';   // 画面に出す版（どの版が動いているか確かめるため）
 let cloudPullSeq = 0;
 function cloudPull(manual) {
     const key = cloudKey();
@@ -2214,10 +2214,11 @@ function goHome() {
 // 「ポケットで聞く」で作った AI の声がこの端末にあれば、フラッシュカードでもそれを使う（なければ端末の声）
 // すぐ鳴るように：前後のカードの声を先に読み込んで（デコード済み）メモリに置き、頭と最後の無音も削っておく
 let aiAudio = null, aiSrc = null, aiFresh = false;
+let aiElMode = false;   // 音の出口（Web Audio）が止められている間は、待たずに予備の鳴らし方（ふつうの音声の再生）で鳴らす
 const aiBufs = new Map();   // voice|text → AudioBuffer（ない単語は null）
 function aiCtx() { if (!vpkCtx) vpkCtx = new (window.AudioContext || window.webkitAudioContext)(); return vpkCtx; }
 // 音の出口を作り直す（聞き流しのあとや、iPhone で止められた状態のとき）。読み込み済みの声はそのまま使える
-function aiRenew() { try { if (vpkCtx && vpkCtx.close) vpkCtx.close(); } catch (e) {} vpkCtx = null; aiFresh = false; return aiCtx(); }
+function aiRenew() { try { if (vpkCtx && vpkCtx.close) vpkCtx.close(); } catch (e) {} vpkCtx = null; aiFresh = false; const c = aiCtx(); try { c.onstatechange = () => { if (c.state === 'running') aiElMode = false; }; } catch (e) {} return c; }
 function aiTrim(ab) {
     try {
         const d = ab.getChannelData(0), th = 0.01, pad = Math.floor(ab.sampleRate * 0.015); let a = 0, b = d.length - 1;
@@ -2227,6 +2228,7 @@ function aiTrim(ab) {
         if (b - a < 100 || (a === 0 && b >= d.length)) return ab;
         const out = aiCtx().createBuffer(ab.numberOfChannels, b - a, ab.sampleRate);
         for (let c = 0; c < ab.numberOfChannels; c++) out.copyToChannel(ab.getChannelData(c).subarray(a, b), c);
+        out._off = a / ab.sampleRate;   // 頭の無音の長さ（予備の鳴らし方で、そこから鳴らすため）
         return out;
     } catch (e) { return ab; }
 }
@@ -2311,9 +2313,11 @@ function sayAI(text, lang, cb) {
         if (seq !== speakSeq) return;
         if (!buf) { speak(text, slang, cb); return; }
         if (!aiAudio) { aiAudio = new Audio(); aiAudio.setAttribute('playsinline', ''); }
-        const url = URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' }));
-        aiAudio.onended = () => { URL.revokeObjectURL(url); if (seq === speakSeq && cb) cb(); };
-        aiAudio.onerror = () => { URL.revokeObjectURL(url); if (seq === speakSeq) speak(text, slang, cb); };
+        const ab0 = aiBufs.get(voice + '|' + text), off = ab0 && !ab0.then && ab0._off ? ab0._off : 0;
+        const url = URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' })) + (off > 0.03 ? '#t=' + off.toFixed(2) : '');   // 頭の無音をとばして、すぐ鳴らす
+        const raw = url.replace(/#.*$/, '');
+        aiAudio.onended = () => { URL.revokeObjectURL(raw); if (seq === speakSeq && cb) cb(); };
+        aiAudio.onerror = () => { URL.revokeObjectURL(raw); if (seq === speakSeq) speak(text, slang, cb); };
         aiAudio.onplaying = () => aiTapBarHide();   // 鳴った：案内は出さない（出ていたら消す）
         // ここでも鳴らせなかったときだけ、「タップすると鳴ります」の案内を出す
         aiAudio.src = url; const pr = aiAudio.play(); if (pr && pr.catch) pr.catch(() => { if (tap) aiTapBar(); if (seq === speakSeq) speak(text, slang, cb); });
@@ -2322,12 +2326,14 @@ function sayAI(text, lang, cb) {
         if (seq !== speakSeq) return;
         if (!ab) { if (ttsBroken) aiCloud(text, slang, cb); else speak(text, slang, cb); return; }   // AI の声がまだないときは、端末の声（使えない端末は AI の声を取りに行く）
         let c = aiCtx();
+        const real = !(navigator.userActivation && !navigator.userActivation.isActive);
+        if (aiElMode && c.state !== 'running' && !real) { viaEl(true); return; }   // 止められている間（スワイプなど）：待たずに予備の鳴らし方で
         if (aiFresh || c.state !== 'running') {
             // タップの中で作り直して、待たずにすぐ鳴らす（待ってから鳴らすと iPhone に止められて端末の声になってしまう）
             if (aiFresh || c.state === 'interrupted' || c.state === 'closed') c = aiRenew();
             try { c.resume(); } catch (e) {}
             const s = start(c, ab);
-            setTimeout(() => { if (seq === speakSeq && c.state !== 'running') { try { if (s) { s.onended = null; s.stop(); } } catch (e) {} viaEl(true); } }, 400);
+            setTimeout(() => { if (seq === speakSeq && c.state !== 'running') { try { if (s) { s.onended = null; s.stop(); } } catch (e) {} aiElMode = true; viaEl(true); } }, 400);
             return;
         }
         start(c, ab);

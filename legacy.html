@@ -1919,7 +1919,7 @@ function vbkRestoreUi() {
   });
 }
 // クラウドの単語データを読む。クラウドが空で、端末に単語があれば自動で保存する
-var APP_BUILD = '11-29d'; // 画面に出す版（どの版が動いているか確かめるため）
+var APP_BUILD = '11-29e'; // 画面に出す版（どの版が動いているか確かめるため）
 var cloudPullSeq = 0;
 function cloudPull(manual) {
   var key = cloudKey();
@@ -3710,6 +3710,7 @@ function goHome() {
 var aiAudio = null,
   aiSrc = null,
   aiFresh = false;
+var aiElMode = false; // 音の出口（Web Audio）が止められている間は、待たずに予備の鳴らし方（ふつうの音声の再生）で鳴らす
 var aiBufs = new Map(); // voice|text → AudioBuffer（ない単語は null）
 function aiCtx() {
   if (!vpkCtx) vpkCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -3722,7 +3723,13 @@ function aiRenew() {
   } catch (e) {}
   vpkCtx = null;
   aiFresh = false;
-  return aiCtx();
+  var c = aiCtx();
+  try {
+    c.onstatechange = function () {
+      if (c.state === 'running') aiElMode = false;
+    };
+  } catch (e) {}
+  return c;
 }
 function aiTrim(ab) {
   try {
@@ -3738,6 +3745,7 @@ function aiTrim(ab) {
     if (b - a < 100 || a === 0 && b >= d.length) return ab;
     var out = aiCtx().createBuffer(ab.numberOfChannels, b - a, ab.sampleRate);
     for (var c = 0; c < ab.numberOfChannels; c++) out.copyToChannel(ab.getChannelData(c).subarray(a, b), c);
+    out._off = a / ab.sampleRate; // 頭の無音の長さ（予備の鳴らし方で、そこから鳴らすため）
     return out;
   } catch (e) {
     return ab;
@@ -3946,15 +3954,18 @@ function sayAI(text, lang, cb) {
         aiAudio = new Audio();
         aiAudio.setAttribute('playsinline', '');
       }
+      var ab0 = aiBufs.get(voice + '|' + text),
+        off = ab0 && !ab0.then && ab0._off ? ab0._off : 0;
       var url = URL.createObjectURL(new Blob([buf], {
         type: 'audio/mpeg'
-      }));
+      })) + (off > 0.03 ? '#t=' + off.toFixed(2) : ''); // 頭の無音をとばして、すぐ鳴らす
+      var raw = url.replace(/#.*$/, '');
       aiAudio.onended = function () {
-        URL.revokeObjectURL(url);
+        URL.revokeObjectURL(raw);
         if (seq === speakSeq && cb) cb();
       };
       aiAudio.onerror = function () {
-        URL.revokeObjectURL(url);
+        URL.revokeObjectURL(raw);
         if (seq === speakSeq) speak(text, slang, cb);
       };
       aiAudio.onplaying = function () {
@@ -3976,6 +3987,11 @@ function sayAI(text, lang, cb) {
       return;
     } // AI の声がまだないときは、端末の声（使えない端末は AI の声を取りに行く）
     var c = aiCtx();
+    var real = !(navigator.userActivation && !navigator.userActivation.isActive);
+    if (aiElMode && c.state !== 'running' && !real) {
+      viaEl(true);
+      return;
+    } // 止められている間（スワイプなど）：待たずに予備の鳴らし方で
     if (aiFresh || c.state !== 'running') {
       // タップの中で作り直して、待たずにすぐ鳴らす（待ってから鳴らすと iPhone に止められて端末の声になってしまう）
       if (aiFresh || c.state === 'interrupted' || c.state === 'closed') c = aiRenew();
@@ -3991,6 +4007,7 @@ function sayAI(text, lang, cb) {
               s.stop();
             }
           } catch (e) {}
+          aiElMode = true;
           viaEl(true);
         }
       }, 400);
