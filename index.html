@@ -1429,7 +1429,7 @@ function vbkRestoreUi() {
     });
 }
 // クラウドの単語データを読む。クラウドが空で、端末に単語があれば自動で保存する
-const APP_BUILD = '11-29b';   // 画面に出す版（どの版が動いているか確かめるため）
+const APP_BUILD = '11-29c';   // 画面に出す版（どの版が動いているか確かめるため）
 let cloudPullSeq = 0;
 function cloudPull(manual) {
     const key = cloudKey();
@@ -2254,15 +2254,24 @@ function aiPrefetch() {
     [0, 1, 2, 3, -1].forEach(o => { const it = studyQueue[currentIndex + o]; if (it) { aiPrep(it.w, VPK_EN); aiPrep(shortMean(it.m), VPK_JA); } });
 }
 // タップした瞬間に音の出口を開けておく（iPhone で、あとから AI の声をすぐ鳴らせるように）
+let aiPrime = false;   // ほかの画面（元の英文の動画など）で音を鳴らしたあと：次のタップで、音の出口を全部開け直す
 function aiUnlock() {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-    try { let c = aiCtx(); if (aiFresh || c.state === 'interrupted' || c.state === 'closed') c = aiRenew(); if (c.state !== 'running') c.resume(); const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {}
+    const prime = aiPrime || aiFresh;
+    try { let c = aiCtx(); if (aiFresh || aiPrime || c.state === 'interrupted' || c.state === 'closed') c = aiRenew(); if (c.state !== 'running') c.resume(); const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {}
+    if (prime) {
+        aiPrime = false;
+        // iPhone：ほかで動画などが鳴ったあとは、タップの中で一度鳴らしておかないと、あとから（タップの外で）鳴らす声が止められる
+        try { if (!aiAudio) { aiAudio = new Audio(); aiAudio.setAttribute('playsinline', ''); } if (aiAudio.paused) { aiAudio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; const pr = aiAudio.play(); if (pr && pr.catch) pr.catch(() => {}); } } catch (e) {}
+        try { if ('speechSynthesis' in window && !speechSynthesis.speaking) { speechSynthesis.resume(); const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+    }
 }
 // 先に（capture で）開けておく：スワイプやタップで声を鳴らす処理より前に動くように
 document.addEventListener('touchend', () => aiUnlock(), { passive: true, capture: true });
 document.addEventListener('mousedown', () => aiUnlock(), { passive: true, capture: true });
 // ほかのアプリ（Claude など）に移って戻ってくると、iPhone では音の出口が止められたままになる → 次のタップで作り直す
 document.addEventListener('visibilitychange', () => { if (!document.hidden) aiFresh = true; });
+window.addEventListener('focus', () => { aiPrime = true; });   // 上にかぶさった画面（元の英文など）を閉じて戻ってきたとき
 window.addEventListener('pageshow', () => { aiFresh = true; });
 // Android（Chrome）は、読み上げを止めた（cancel）直後に読み上げを始めると、その声が捨てられて何もしゃべらないことがある。
 // そこで、しゃべっているときだけ止め、止めた時刻を覚えておいて、読み上げはその少しあとに始める
@@ -2337,7 +2346,7 @@ function getStatus(n) {
 }
 
 function saveStatus(n, status) {
-    localStorage.setItem(k('stat_' + n), JSON.stringify(status));
+    try { localStorage.setItem(k('stat_' + n), JSON.stringify(status)); } catch (e) { lsFull = true; }   // 保存場所がいっぱいでも止まらない（クラウドには送る）
     syncMark('st', String(n));
 }
 
@@ -2513,6 +2522,7 @@ function openNoteSrc(e) {
     if (tk) url += '&ok=' + tk;
     // 置き手紙：英文リーダーが前の画面のまま前に出てくるだけの端末でも、これを見て元の英文を開く
     try { localStorage.setItem('eibun_jump', JSON.stringify({ h: url.slice(url.indexOf('#')), t: Date.now() })); } catch (er) {}
+    aiPrime = true;   // 戻ってきたら、最初のタップで音の出口を開け直す（向こうで動画を鳴らすと、こちらの音が止められるため）
     window.open(url, '_blank');
 }
 function toggleNoteJa(e) {
