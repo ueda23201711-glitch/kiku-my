@@ -1429,7 +1429,7 @@ function vbkRestoreUi() {
     });
 }
 // クラウドの単語データを読む。クラウドが空で、端末に単語があれば自動で保存する
-const APP_BUILD = '11-29c';   // 画面に出す版（どの版が動いているか確かめるため）
+const APP_BUILD = '11-29d';   // 画面に出す版（どの版が動いているか確かめるため）
 let cloudPullSeq = 0;
 function cloudPull(manual) {
     const key = cloudKey();
@@ -2257,8 +2257,11 @@ function aiPrefetch() {
 let aiPrime = false;   // ほかの画面（元の英文の動画など）で音を鳴らしたあと：次のタップで、音の出口を全部開け直す
 function aiUnlock() {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
-    const prime = aiPrime || aiFresh;
-    try { let c = aiCtx(); if (aiFresh || aiPrime || c.state === 'interrupted' || c.state === 'closed') c = aiRenew(); if (c.state !== 'running') c.resume(); const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {}
+    // スワイプの指を離したときは、iPhone では「タップ」と見なされず、音の出口を作り直しても開けられない。
+    // タップ（本当の操作）のときだけ作り直し、そうでないときは開け直しを頼むだけにする
+    const real = !(navigator.userActivation && !navigator.userActivation.isActive);
+    const prime = real && (aiPrime || aiFresh);
+    try { let c = aiCtx(); if (real && (aiFresh || aiPrime || c.state === 'interrupted' || c.state === 'closed')) c = aiRenew(); if (c.state !== 'running') c.resume(); const b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {}
     if (prime) {
         aiPrime = false;
         // iPhone：ほかで動画などが鳴ったあとは、タップの中で一度鳴らしておかないと、あとから（タップの外で）鳴らす声が止められる
@@ -2269,6 +2272,20 @@ function aiUnlock() {
 // 先に（capture で）開けておく：スワイプやタップで声を鳴らす処理より前に動くように
 document.addEventListener('touchend', () => aiUnlock(), { passive: true, capture: true });
 document.addEventListener('mousedown', () => aiUnlock(), { passive: true, capture: true });
+document.addEventListener('click', () => { aiUnlock(); aiTapBarHide(); }, { passive: true, capture: true });   // タップ（クリック）は確実に「操作」なので、ここでも開け直す
+// 音が止められたとき（元の英文で動画を鳴らしたあとなど）：スワイプだけでは開け直せないので、タップしてもらう
+function aiTapBar() {
+    let b = document.getElementById('ai-tapbar');
+    if (!b) {
+        b = document.createElement('button'); b.id = 'ai-tapbar'; b.type = 'button';
+        b.style.cssText = 'position:fixed; left:50%; top:calc(10px + env(safe-area-inset-top, 0px)); transform:translateX(-50%); z-index:200; padding:10px 16px; border-radius:22px; border:none; background:#24363f; color:#fff; font-size:0.9rem; box-shadow:0 2px 10px rgba(0,0,0,.3);';
+        b.textContent = '🔇 音が止められています。ここをタップすると鳴ります';
+        b.addEventListener('click', (e) => { e.stopPropagation(); aiPrime = true; aiUnlock(); aiTapBarHide(); if (typeof playWord === 'function' && studyQueue && studyQueue[currentIndex]) { lastPlayWordAt = 0; playWord(); } });
+        document.body.appendChild(b);
+    }
+    b.style.display = '';
+}
+function aiTapBarHide() { const b = document.getElementById('ai-tapbar'); if (b) b.style.display = 'none'; }
 // ほかのアプリ（Claude など）に移って戻ってくると、iPhone では音の出口が止められたままになる → 次のタップで作り直す
 document.addEventListener('visibilitychange', () => { if (!document.hidden) aiFresh = true; });
 window.addEventListener('focus', () => { aiPrime = true; });   // 上にかぶさった画面（元の英文など）を閉じて戻ってきたとき
@@ -2308,7 +2325,7 @@ function sayAI(text, lang, cb) {
             if (aiFresh || c.state === 'interrupted' || c.state === 'closed') c = aiRenew();
             try { c.resume(); } catch (e) {}
             const s = start(c, ab);
-            setTimeout(() => { if (seq === speakSeq && c.state !== 'running') { try { if (s) { s.onended = null; s.stop(); } } catch (e) {} viaEl(); } }, 400);
+            setTimeout(() => { if (seq === speakSeq && c.state !== 'running') { try { if (s) { s.onended = null; s.stop(); } } catch (e) {} if (navigator.userActivation && !navigator.userActivation.isActive) aiTapBar(); viaEl(); } }, 400);
             return;
         }
         start(c, ab);
