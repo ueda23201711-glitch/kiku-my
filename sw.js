@@ -1,11 +1,12 @@
-const CACHE_NAME = "kikutan-my-v75";
+const CACHE_NAME = "kikutan-my-v76";
 const ASSETS = [
   "./",
   "./index.html",
   "./app-v2.webmanifest",
   "./icons/apple-touch-icon-180.png",
   "./icons/favicon-32.png",
-  "./icons/favicon-16.png"
+  "./icons/favicon-16.png",
+  "./vendor/jsQR.js"
 ];
 
 self.addEventListener("install", (event) => {

@@ -2057,7 +2057,7 @@ function cloudJsQR(cb) {
     return;
   }
   var sc = document.createElement('script');
-  sc.src = '/kiku990/memo/vendor/jsQR.js';
+  sc.src = 'vendor/jsQR.js';
   sc.onload = sc.onerror = function () {
     return cb();
   };
@@ -2136,7 +2136,7 @@ function cloudStartScan() {
       return;
     }
     var sc = document.createElement('script');
-    sc.src = '/kiku990/memo/vendor/jsQR.js';
+    sc.src = 'vendor/jsQR.js';
     sc.onload = sc.onerror = function () {
       return cloudScanLoop();
     };

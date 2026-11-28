@@ -1547,7 +1547,7 @@ function cloudScanWatch(tries) {
 }
 function cloudJsQR(cb) {
     if (window.jsQR) { cb(); return; }
-    const sc = document.createElement('script'); sc.src = '/kiku990/memo/vendor/jsQR.js'; sc.onload = sc.onerror = () => cb(); document.head.appendChild(sc);
+    const sc = document.createElement('script'); sc.src = 'vendor/jsQR.js'; sc.onload = sc.onerror = () => cb(); document.head.appendChild(sc);
 }
 // 写真で読む：カメラで QR を撮った写真（または保存してある画像）から読む
 function cloudScanPhoto(inp) {
@@ -1580,7 +1580,7 @@ function cloudStartScan() {
         if (window.BarcodeDetector) { try { cloudScan.detector = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { cloudScan.detector = null; } }
         if (cloudScan.detector || window.jsQR) { cloudScanLoop(); return; }
         const sc = document.createElement('script');
-        sc.src = '/kiku990/memo/vendor/jsQR.js';
+        sc.src = 'vendor/jsQR.js';
         sc.onload = sc.onerror = () => cloudScanLoop();
         document.head.appendChild(sc);
     }, e => {
