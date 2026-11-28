@@ -2456,10 +2456,36 @@ document.addEventListener('visibilitychange', function () {
     return;
   } // 未送信の記録は端末に残り、読み直し後に送られる
   syncPull();
+  cloudPullSoon();
 });
 setInterval(function () {
-  if (!document.hidden) syncPull();
+  if (!document.hidden) {
+    syncPull();
+    cloudPullSoon();
+  }
 }, 60000);
+// ほかの端末・英文リーダーで足された単語を取り込む（Android などアプリが閉じられずに動き続ける端末でも、開いたままで新しくなるように）
+// 単語リストの更新日時だけを見るので軽い。学習中は一覧が入れ替わらないよう、最初の画面に戻ったときに読む
+var cloudPullWant = false,
+  cloudPullAt = 0;
+function cloudPullSoon() {
+  if (!cloudKey() || navigator.onLine === false) return;
+  var onSetup = document.getElementById('screen-setup').classList.contains('active');
+  if (!onSetup || isDrawing) {
+    cloudPullWant = true;
+    return;
+  }
+  if (Date.now() - cloudPullAt < 20000) return;
+  cloudPullWant = false;
+  cloudPullAt = Date.now();
+  cloudPull(false);
+}
+window.addEventListener('pageshow', function (e) {
+  if (e.persisted) cloudPullSoon();
+});
+window.addEventListener('online', function () {
+  cloudPullSoon();
+});
 
 /* ---- #k=… 付きで開かれたとき（カメラアプリでQRを読んだ場合など） ---- */
 function cloudKeyFromHash() {
@@ -2504,6 +2530,7 @@ function showScreen(id) {
     return s.classList.remove('active');
   });
   document.getElementById(id).classList.add('active');
+  if (id === 'screen-setup' && cloudPullWant) cloudPullSoon();
 }
 
 // 聞き流し用：日本語訳を1つだけ、短く（〈 〉や（ ）の説明を除いて、最初の意味だけ）
