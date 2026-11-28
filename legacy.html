@@ -798,6 +798,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
             </div>
             <div id="cloud-ready" class="hidden">
                 <button class="btn-outline btn-block" onclick="cloudPull(true)">↻ クラウドから読み込み直す</button>
+                <button class="btn-outline btn-block" onclick="document.getElementById('cloud-setup').className = ''; document.getElementById('cloud-setup').scrollIntoView({ block: 'center' });">🔑 合言葉を設定し直す</button>
                 <button class="btn-outline btn-block" onclick="cloudPushManual()">この端末の単語データをクラウドに保存</button>
                 <button class="btn-outline btn-block" onclick="vbkRestoreUi()">📦 控えから単語を戻す</button>
                 <div id="vbk-box"></div>
@@ -1027,9 +1028,78 @@ var k = function k(name) {
 var lsGet = function lsGet(name) {
   return localStorage.getItem(k(name));
 };
+// 書き込み：ブラウザの保存場所（localStorage）がいっぱいでも止まらないように。
+// 同じサイトのアプリ（英文リーダー・手書きメモなど）と保存場所を分け合っているので、Android や PC の Chrome ではいっぱいになることがある。
+// 単語リストは、いっぱいで書けなければ IndexedDB に入れる
+var lsFull = false;
 var lsSet = function lsSet(name, value) {
-  return localStorage.setItem(k(name), value);
+  try {
+    localStorage.setItem(k(name), value);
+    return true;
+  } catch (e) {
+    lsFull = true;
+    if (name === 'master_tsv') {
+      try {
+        localStorage.removeItem(k(name));
+      } catch (e2) {}
+      kvPut('master_tsv', value);
+    }
+    return false;
+  }
 };
+function kvDb() {
+  return new Promise(function (ok) {
+    try {
+      var r = indexedDB.open(k('kv'), 1);
+      r.onupgradeneeded = function () {
+        return r.result.createObjectStore('kv');
+      };
+      r.onsuccess = function () {
+        return ok(r.result);
+      };
+      r.onerror = function () {
+        return ok(null);
+      };
+    } catch (e) {
+      ok(null);
+    }
+  });
+}
+function kvPut(key, v) {
+  return kvDb().then(function (db) {
+    return db && new Promise(function (ok) {
+      try {
+        var t = db.transaction('kv', 'readwrite');
+        t.objectStore('kv').put(v, key);
+        t.oncomplete = function () {
+          return ok(true);
+        };
+        t.onerror = function () {
+          return ok(false);
+        };
+      } catch (e) {
+        ok(false);
+      }
+    });
+  });
+}
+function kvGet(key) {
+  return kvDb().then(function (db) {
+    return db && new Promise(function (ok) {
+      try {
+        var r = db.transaction('kv').objectStore('kv').get(key);
+        r.onsuccess = function () {
+          return ok(r.result);
+        };
+        r.onerror = function () {
+          return ok(null);
+        };
+      } catch (e) {
+        ok(null);
+      }
+    });
+  });
+}
 var lsRemove = function lsRemove(name) {
   return localStorage.removeItem(k(name));
 };
@@ -1121,7 +1191,16 @@ function memoInkKey(n) {
 }
 window.onload = function () {
   var savedData = lsGet('master_tsv');
-  if (savedData) masterTsv = savedData;
+  if (savedData) masterTsv = savedData;else kvGet('master_tsv').then(function (v) {
+    // 保存場所がいっぱいで IndexedDB に入れた単語リスト
+    if (v && v !== masterTsv) {
+      masterTsv = v;
+      document.getElementById('data-editor').value = masterTsv.trim();
+      parseData();
+      refreshMainStats();
+      renderResume();
+    }
+  });
   document.getElementById('data-editor').value = masterTsv.trim();
   var savedTitle = lsGet('theme_title');
   if (savedTitle) document.getElementById('inpTitle').value = savedTitle;
@@ -1550,6 +1629,7 @@ function renderCloudPanel(statusText) {
   var st = statusText;
   if (!st) {
     if (!key) st = cloudWordCount() ? '合言葉が未設定です。いまは端末内の単語データを使っています。' : '単語データがありません。合言葉を設定すると、クラウドから読み込みます。';else st = '合言葉：' + key.slice(0, 4) + '-…-' + key.slice(-4) + '（設定済み）';
+    st += '　［アプリの版 ' + APP_BUILD + '］';
   }
   document.getElementById('cloud-status').textContent = st;
   var canScan = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -1839,6 +1919,8 @@ function vbkRestoreUi() {
   });
 }
 // クラウドの単語データを読む。クラウドが空で、端末に単語があれば自動で保存する
+var APP_BUILD = '11-29b'; // 画面に出す版（どの版が動いているか確かめるため）
+var cloudPullSeq = 0;
 function cloudPull(manual) {
   var key = cloudKey();
   if (!key) {
@@ -1846,20 +1928,35 @@ function cloudPull(manual) {
     return;
   }
   renderCloudPanel();
-  if (manual) cloudSetMsg('読み込み中…', true);
+  var seq = ++cloudPullSeq;
+  if (manual) {
+    cloudSetMsg('読み込み中…', true);
+    // 返事がないまま止まって見えないように
+    setTimeout(function () {
+      if (seq === cloudPullSeq && document.getElementById('cloud-msg').textContent === '読み込み中…') cloudSetMsg('クラウドから返事がありません（40 秒）。電波や、広告ブロック・DNS のアプリなどで Firebase（firebasedatabase.app）への通信が止められていないか確かめてください。');
+    }, 40000);
+  }
+  var done0 = cloudPullDone;
+  var cloudPullDone2 = function cloudPullDone2(err, data, m) {
+    try {
+      done0(err, data, m);
+    } catch (e) {
+      cloudSetMsg('読み込みの途中でエラーになりました（' + (e && e.message || e) + '）。この文を教えてください。');
+    }
+  };
   // 理解度や手書きまで一緒に読まないよう、単語リストの更新日時だけ先に確認する
   cloudReq('GET', '/memos/' + key + '/' + CLOUD_NODE + '/updated', undefined, function (err, updated) {
     if (err) {
-      cloudPullDone(err, null, manual);
+      cloudPullDone2(err, null, manual);
       return;
     }
     if (!updated) {
-      cloudPullDone(null, null, manual);
+      cloudPullDone2(null, null, manual);
       return;
     }
     var localUpdated = Number(lsGet('cloud_updated') || 0);
     if (!manual && cloudWordCount() && Number(updated) === localUpdated) {
-      cloudPullDone(null, {
+      cloudPullDone2(null, {
         words: masterTsv,
         updated: updated,
         same: true
@@ -1867,7 +1964,7 @@ function cloudPull(manual) {
       return;
     } // 前に読んだときと同じなら読まない（時計のずれた端末でも、違えば読む）
     cloudReq('GET', '/memos/' + key + '/' + CLOUD_NODE + '/words', undefined, function (e2, w) {
-      cloudPullDone(e2, w ? {
+      cloudPullDone2(e2, w ? {
         words: w,
         updated: updated
       } : null, manual);
@@ -1887,7 +1984,7 @@ function cloudPullDone(err, data, manual) {
       if (!data.same) applyWords(data.words, data.updated);
       vbkSoon(); // 控え：変わった単語だけドライブにも（ほかの端末・英文リーダーで足された分も）
       renderCloudPanel();
-      cloudSetMsg('クラウドの単語データを使っています（' + cloudWordCount() + '語）。', true);
+      cloudSetMsg('クラウドの単語データを使っています（' + cloudWordCount() + '語）。' + (lsFull ? ' ※ このブラウザの保存場所（同じサイトのアプリで共有）がいっぱいです。単語は別の場所に保存したので使えますが、英文リーダーで使わない英文を消すと空きます。' : ''), true);
       return;
     }
     // クラウドにまだ無い
