@@ -1429,7 +1429,7 @@ function vbkRestoreUi() {
     });
 }
 // クラウドの単語データを読む。クラウドが空で、端末に単語があれば自動で保存する
-const APP_BUILD = '11-29d';   // 画面に出す版（どの版が動いているか確かめるため）
+const APP_BUILD = '11-29e';   // 画面に出す版（どの版が動いているか確かめるため）
 let cloudPullSeq = 0;
 function cloudPull(manual) {
     const key = cloudKey();
@@ -2307,14 +2307,16 @@ function sayAI(text, lang, cb) {
     ttsCancel();
     aiStop();
     // Web Audio が鳴らせないときは、ふつうの audio で鳴らす
-    const viaEl = () => vpkCacheGet(text, voice).then(buf => {
+    const viaEl = (tap) => vpkCacheGet(text, voice).then(buf => {
         if (seq !== speakSeq) return;
         if (!buf) { speak(text, slang, cb); return; }
         if (!aiAudio) { aiAudio = new Audio(); aiAudio.setAttribute('playsinline', ''); }
         const url = URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' }));
         aiAudio.onended = () => { URL.revokeObjectURL(url); if (seq === speakSeq && cb) cb(); };
         aiAudio.onerror = () => { URL.revokeObjectURL(url); if (seq === speakSeq) speak(text, slang, cb); };
-        aiAudio.src = url; const pr = aiAudio.play(); if (pr && pr.catch) pr.catch(() => { if (seq === speakSeq) speak(text, slang, cb); });
+        aiAudio.onplaying = () => aiTapBarHide();   // 鳴った：案内は出さない（出ていたら消す）
+        // ここでも鳴らせなかったときだけ、「タップすると鳴ります」の案内を出す
+        aiAudio.src = url; const pr = aiAudio.play(); if (pr && pr.catch) pr.catch(() => { if (tap) aiTapBar(); if (seq === speakSeq) speak(text, slang, cb); });
     });
     const play = ab => {
         if (seq !== speakSeq) return;
@@ -2325,7 +2327,7 @@ function sayAI(text, lang, cb) {
             if (aiFresh || c.state === 'interrupted' || c.state === 'closed') c = aiRenew();
             try { c.resume(); } catch (e) {}
             const s = start(c, ab);
-            setTimeout(() => { if (seq === speakSeq && c.state !== 'running') { try { if (s) { s.onended = null; s.stop(); } } catch (e) {} if (navigator.userActivation && !navigator.userActivation.isActive) aiTapBar(); viaEl(); } }, 400);
+            setTimeout(() => { if (seq === speakSeq && c.state !== 'running') { try { if (s) { s.onended = null; s.stop(); } } catch (e) {} viaEl(true); } }, 400);
             return;
         }
         start(c, ab);
@@ -2334,7 +2336,7 @@ function sayAI(text, lang, cb) {
         try {
             const s = c.createBufferSource(); s.buffer = ab; const g = c.createGain(); g.gain.value = ab._g || 1; s.connect(g); g.connect(c.destination);
             s.onended = () => { if (aiSrc === s) aiSrc = null; if (seq === speakSeq && cb) cb(); };
-            aiSrc = s; s.start(0); return s;
+            aiSrc = s; s.start(0); if (c.state === 'running') aiTapBarHide(); return s;
         } catch (e) { speak(text, slang, cb); }
     };
     const v = aiBufs.get(voice + '|' + text);

@@ -1919,7 +1919,7 @@ function vbkRestoreUi() {
   });
 }
 // クラウドの単語データを読む。クラウドが空で、端末に単語があれば自動で保存する
-var APP_BUILD = '11-29c'; // 画面に出す版（どの版が動いているか確かめるため）
+var APP_BUILD = '11-29d'; // 画面に出す版（どの版が動いているか確かめるため）
 var cloudPullSeq = 0;
 function cloudPull(manual) {
   var key = cloudKey();
@@ -3935,7 +3935,7 @@ function sayAI(text, lang, cb) {
   ttsCancel();
   aiStop();
   // Web Audio が鳴らせないときは、ふつうの audio で鳴らす
-  var viaEl = function viaEl() {
+  var viaEl = function viaEl(tap) {
     return vpkCacheGet(text, voice).then(function (buf) {
       if (seq !== speakSeq) return;
       if (!buf) {
@@ -3957,9 +3957,14 @@ function sayAI(text, lang, cb) {
         URL.revokeObjectURL(url);
         if (seq === speakSeq) speak(text, slang, cb);
       };
+      aiAudio.onplaying = function () {
+        return aiTapBarHide();
+      }; // 鳴った：案内は出さない（出ていたら消す）
+      // ここでも鳴らせなかったときだけ、「タップすると鳴ります」の案内を出す
       aiAudio.src = url;
       var pr = aiAudio.play();
       if (pr && pr.catch) pr.catch(function () {
+        if (tap) aiTapBar();
         if (seq === speakSeq) speak(text, slang, cb);
       });
     });
@@ -3986,8 +3991,7 @@ function sayAI(text, lang, cb) {
               s.stop();
             }
           } catch (e) {}
-          if (navigator.userActivation && !navigator.userActivation.isActive) aiTapBar();
-          viaEl();
+          viaEl(true);
         }
       }, 400);
       return;
@@ -4008,6 +4012,7 @@ function sayAI(text, lang, cb) {
       };
       aiSrc = s;
       s.start(0);
+      if (c.state === 'running') aiTapBarHide();
       return s;
     } catch (e) {
       speak(text, slang, cb);
