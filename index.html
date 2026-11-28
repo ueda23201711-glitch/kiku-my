@@ -1284,7 +1284,7 @@ function cloudPush(cb) {
     const key = cloudKey();
     if (!key) { if (cb) cb({ status: -1 }); return; }
     cloudReq('GET', '/memos/' + key + '/' + CLOUD_NODE, undefined, function (gerr, data) {
-        if (!gerr && data && data.words && Number(data.updated || 0) > Number(lsGet('cloud_updated') || 0)) {
+        if (!gerr && data && data.words && Number(data.updated || 0) !== Number(lsGet('cloud_updated') || 0)) {   // 「より新しい」ではなく「違う」で見る（端末の時計がずれていても取りこぼさない）
             const have = {};
             masterTsv.split('\n').forEach(l => { const w = l.split('\t')[0].trim().toLowerCase(); if (w) have[w] = 1; });
             const add = [];
@@ -1416,7 +1416,7 @@ function cloudPull(manual) {
         if (err) { cloudPullDone(err, null, manual); return; }
         if (!updated) { cloudPullDone(null, null, manual); return; }
         const localUpdated = Number(lsGet('cloud_updated') || 0);
-        if (!manual && cloudWordCount() && updated <= localUpdated) { cloudPullDone(null, { words: masterTsv, updated: updated, same: true }, manual); return; }
+        if (!manual && cloudWordCount() && Number(updated) === localUpdated) { cloudPullDone(null, { words: masterTsv, updated: updated, same: true }, manual); return; }   // 前に読んだときと同じなら読まない（時計のずれた端末でも、違えば読む）
         cloudReq('GET', '/memos/' + key + '/' + CLOUD_NODE + '/words', undefined, function (e2, w) {
             cloudPullDone(e2, w ? { words: w, updated: updated } : null, manual);
         });

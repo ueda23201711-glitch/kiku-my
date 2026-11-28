@@ -1577,7 +1577,8 @@ function cloudPush(cb) {
     return;
   }
   cloudReq('GET', '/memos/' + key + '/' + CLOUD_NODE, undefined, function (gerr, data) {
-    if (!gerr && data && data.words && Number(data.updated || 0) > Number(lsGet('cloud_updated') || 0)) {
+    if (!gerr && data && data.words && Number(data.updated || 0) !== Number(lsGet('cloud_updated') || 0)) {
+      // 「より新しい」ではなく「違う」で見る（端末の時計がずれていても取りこぼさない）
       var have = {};
       masterTsv.split('\n').forEach(function (l) {
         var w = l.split('\t')[0].trim().toLowerCase();
@@ -1857,14 +1858,14 @@ function cloudPull(manual) {
       return;
     }
     var localUpdated = Number(lsGet('cloud_updated') || 0);
-    if (!manual && cloudWordCount() && updated <= localUpdated) {
+    if (!manual && cloudWordCount() && Number(updated) === localUpdated) {
       cloudPullDone(null, {
         words: masterTsv,
         updated: updated,
         same: true
       }, manual);
       return;
-    }
+    } // 前に読んだときと同じなら読まない（時計のずれた端末でも、違えば読む）
     cloudReq('GET', '/memos/' + key + '/' + CLOUD_NODE + '/words', undefined, function (e2, w) {
       cloudPullDone(e2, w ? {
         words: w,
