@@ -1100,6 +1100,117 @@ function kvGet(key) {
     });
   });
 }
+function kvDel(key) {
+  return kvDb().then(function (db) {
+    return db && new Promise(function (ok) {
+      try {
+        var t = db.transaction('kv', 'readwrite');
+        t.objectStore('kv').delete(key);
+        t.oncomplete = function () {
+          return ok(true);
+        };
+        t.onerror = function () {
+          return ok(false);
+        };
+      } catch (e) {
+        ok(false);
+      }
+    });
+  });
+}
+function kvAll(prefix) {
+  return kvDb().then(function (db) {
+    return db && new Promise(function (ok) {
+      var out = {};
+      try {
+        var r = db.transaction('kv').objectStore('kv').openCursor();
+        r.onsuccess = function () {
+          var c = r.result;
+          if (!c) {
+            ok(out);
+            return;
+          }
+          if (String(c.key).indexOf(prefix) === 0) out[String(c.key).slice(prefix.length)] = c.value;
+          c.continue();
+        };
+        r.onerror = function () {
+          return ok(out);
+        };
+      } catch (e) {
+        ok(out);
+      }
+    });
+  }) || {};
+}
+// ── ブラウザの保存場所（localStorage）がいっぱいのとき：書けなかったものは IndexedDB に入れ、読むときはそこからも探す ──
+// （Android・PC の Chrome では、同じサイトのアプリ（英文リーダーなど）と保存場所を分け合うので、いっぱいになることがある。
+//   そのままだと、カードのメモ・例文・わかる/わからないの記録などが保存できず、表示されなかった）
+var lsOver = new Map();
+var lsOverReady = false;
+(function () {
+  try {
+    var S = Storage.prototype,
+      set0 = S.setItem,
+      get0 = S.getItem,
+      rem0 = S.removeItem;
+    S.setItem = function (key, v) {
+      try {
+        set0.call(this, key, v);
+        if (this === window.localStorage && lsOver.has(key)) {
+          lsOver.delete(key);
+          kvDel('ls|' + key);
+        }
+      } catch (e) {
+        if (this !== window.localStorage) throw e;
+        lsFull = true;
+        try {
+          rem0.call(this, key);
+        } catch (e2) {}
+        lsOver.set(key, String(v));
+        kvPut('ls|' + key, String(v));
+      } // 古い値が残らないよう消してから
+    };
+    S.getItem = function (key) {
+      var v = get0.call(this, key);
+      if (v !== null || this !== window.localStorage) return v;
+      return lsOver.has(key) ? lsOver.get(key) : null;
+    };
+    S.removeItem = function (key) {
+      rem0.call(this, key);
+      if (this === window.localStorage && lsOver.delete(key)) kvDel('ls|' + key);
+    };
+  } catch (e) {}
+  // 前に IndexedDB に入れた分を読み込んで、読み終えたら画面を新しくする
+  kvAll('ls|').then(function (all) {
+    Object.keys(all || {}).forEach(function (key) {
+      var has = null;
+      try {
+        has = Storage.prototype.getItem.call(localStorage, key);
+      } catch (e) {}
+      if (has === null || lsOver.has(key)) lsOver.set(key, all[key]);
+    });
+    lsOverReady = true;
+    if (!lsOver.size) return;
+    lsFull = true;
+    var tsv = lsOver.get(k('master_tsv'));
+    var go = function go() {
+      try {
+        if (tsv && tsv !== masterTsv) {
+          masterTsv = tsv;
+          var ed = document.getElementById('data-editor');
+          if (ed) ed.value = masterTsv.trim();
+          parseData();
+          refreshMainStats();
+          renderResume();
+        }
+        if (studyQueue && studyQueue[currentIndex] && document.getElementById('screen-study').classList.contains('active')) loadNotesFor(studyQueue[currentIndex].n);
+      } catch (e) {}
+    };
+    if (document.readyState === 'complete') go();else window.addEventListener('load', function () {
+      return setTimeout(go, 0);
+    });
+  });
+})();
 var lsRemove = function lsRemove(name) {
   return localStorage.removeItem(k(name));
 };
@@ -1919,7 +2030,7 @@ function vbkRestoreUi() {
   });
 }
 // クラウドの単語データを読む。クラウドが空で、端末に単語があれば自動で保存する
-var APP_BUILD = '11-29e'; // 画面に出す版（どの版が動いているか確かめるため）
+var APP_BUILD = '11-29f'; // 画面に出す版（どの版が動いているか確かめるため）
 var cloudPullSeq = 0;
 function cloudPull(manual) {
   var key = cloudKey();
