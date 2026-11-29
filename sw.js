@@ -1,4 +1,4 @@
-const CACHE_NAME = "kikutan-my-v89";
+const CACHE_NAME = "kikutan-my-v90";
 const ASSETS = [
   "./",
   "./index.html",
