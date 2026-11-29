@@ -798,11 +798,11 @@
                 <button class="btn-danger" onclick="answer(false)" title="キーボードの ↓ でも押せます">わからない <span class="kbd-hint">↓</span></button>
             </div>
             <div class="level-bar">
-                <button class="level-btn" onclick="setLevel(1)">1</button>
-                <button class="level-btn" onclick="setLevel(2)">2</button>
-                <button class="level-btn" onclick="setLevel(3)">3</button>
-                <button class="level-btn" onclick="setLevel(4)">4</button>
-                <button class="level-btn" onclick="setLevel(5)">5</button>
+                <button class="level-btn" onclick="setLevel(1, true)" title="もう一度押すと理解度なしに戻ります（キーボードの 1・0 でも）">1</button>
+                <button class="level-btn" onclick="setLevel(2, true)" title="もう一度押すと理解度なしに戻ります（キーボードの 2・0 でも）">2</button>
+                <button class="level-btn" onclick="setLevel(3, true)" title="もう一度押すと理解度なしに戻ります（キーボードの 3・0 でも）">3</button>
+                <button class="level-btn" onclick="setLevel(4, true)" title="もう一度押すと理解度なしに戻ります（キーボードの 4・0 でも）">4</button>
+                <button class="level-btn" onclick="setLevel(5, true)" title="もう一度押すと理解度なしに戻ります（キーボードの 5・0 でも）">5</button>
             </div>
         </div>
 
@@ -1464,7 +1464,7 @@ function vbkRestoreUi() {
     });
 }
 // クラウドの単語データを読む。クラウドが空で、端末に単語があれば自動で保存する
-const APP_BUILD = '11-29j';   // 画面に出す版（どの版が動いているか確かめるため）
+const APP_BUILD = '11-29k';   // 画面に出す版（どの版が動いているか確かめるため）
 let cloudPullSeq = 0;
 function cloudPull(manual) {
     const key = cloudKey();
@@ -2893,9 +2893,10 @@ function showSwipeHint(text) {
     setTimeout(() => { hint.style.opacity = "0"; }, 150);
 }
 
-function setLevel(lv) {
+function setLevel(lv, toggle) {
     const item = studyQueue[currentIndex];
     const st = getStatus(item.n);
+    if (toggle && lv > 0 && st.level === lv) lv = 0;   // 同じ数字をもう一度押したら、理解度なし（0）に戻す
     st.level = lv;
     saveStatus(item.n, st);
     document.getElementById('badge-lv').innerText = `LV.${lv}`;
@@ -3544,7 +3545,7 @@ function tsvUndoDo() {
     if (document.getElementById('screen-list').classList.contains('active')) renderListTable();
     if (cloudKey()) cloudPush(function (err) { if (err) alert('端末では戻しましたが、クラウドへの保存に失敗しました（' + cloudErrText(err) + '）。'); });
 }
-// フラッシュカードのキーボード操作：→ 次 ／ ← 前 ／ ↑ わかる ／ ↓ わからない ／ 1〜5 理解度
+// フラッシュカードのキーボード操作：→ 次 ／ ← 前 ／ ↑ わかる ／ ↓ わからない ／ 1〜5 理解度（0 でなしに戻す）
 document.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
     const t = e.target, n = t && t.tagName;
@@ -3558,7 +3559,7 @@ document.addEventListener('keydown', function (e) {
     else if (k === 'ArrowLeft') { e.preventDefault(); manualMove(-1); }
     else if (cardMode && k === 'ArrowUp') { e.preventDefault(); if (!e.repeat) answer(true); }
     else if (cardMode && k === 'ArrowDown') { e.preventDefault(); if (!e.repeat) answer(false); }
-    else if (cardMode && /^[1-5]$/.test(k) && !e.repeat) { e.preventDefault(); setLevel(Number(k)); }
+    else if (cardMode && /^[0-5]$/.test(k) && !e.repeat) { e.preventDefault(); setLevel(Number(k), true); }   // 0 で理解度なし。同じ数字をもう一度でも戻る
 });
 document.addEventListener('keydown', function (e) {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
