@@ -1977,7 +1977,7 @@ function vbkRestoreUi() {
   });
 }
 // クラウドの単語データを読む。クラウドが空で、端末に単語があれば自動で保存する
-var APP_BUILD = '11-29g'; // 画面に出す版（どの版が動いているか確かめるため）
+var APP_BUILD = '11-29h'; // 画面に出す版（どの版が動いているか確かめるため）
 var cloudPullSeq = 0;
 function cloudPull(manual) {
   var key = cloudKey();
@@ -4853,30 +4853,37 @@ function isTextSelectableTarget(target) {
 }
 
 /* ===== Swipe (tap -> replay audio) ===== */
-// Mac などのトラックパッド：2 本指で横にスワイプしたら、次・前のカードへ（左へ払う＝次、右へ払う＝前。スマホのスワイプと同じ向き）
-// 慣性で続けて来る分では動かない（指を離して止まるまで 1 回だけ）
+// Mac などのトラックパッド：2 本指で横にスワイプしたら、次・前のカードへ（左から右へ払う＝次、右から左へ払う＝前）
+// 慣性で続けて来る分では動かない。慣性の途中でも、新しく払い始めた（動きが急に強くなった・向きが変わった）ら次の 1 回として数える
 (function () {
   var sum = 0,
     fired = false,
-    lastT = 0;
+    lastT = 0,
+    lastAbs = 0,
+    lastSign = 0;
   window.addEventListener('wheel', function (e) {
     var study = document.getElementById('screen-study');
     if (!study || !study.classList.contains('active') || e.ctrlKey) return;
     if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // 縦のスクロールはそのまま
     if (e.target.closest && (e.target.closest('textarea') || e.target.closest('input') || e.target.closest('canvas'))) return;
     e.preventDefault(); // ブラウザの「戻る・進む」の動きにしない
-    var t = Date.now();
-    if (t - lastT > 350) {
+    var t = Date.now(),
+      dx = e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX,
+      a = Math.abs(dx),
+      sg = dx > 0 ? 1 : -1;
+    if (t - lastT > 180 || sg !== lastSign || fired && a > 6 && a > lastAbs * 1.6) {
       sum = 0;
       fired = false;
     } // 新しいスワイプ
     lastT = t;
+    lastAbs = a;
+    lastSign = sg;
     if (fired) return;
-    sum += e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
-    if (Math.abs(sum) >= 80) {
+    sum += dx;
+    if (Math.abs(sum) >= 60) {
       fired = true;
-      manualMove(sum > 0 ? 1 : -1);
-    }
+      manualMove(sum > 0 ? -1 : 1);
+    } // 指を右から左（deltaX がプラス）＝前、左から右＝次
   }, {
     passive: false
   });
