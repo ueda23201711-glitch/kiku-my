@@ -9,6 +9,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title id="page-title">My単語帳</title>
 <style>
+    html, body { overscroll-behavior-x: none; }   /* トラックパッドの横スワイプで、ブラウザの「戻る」にならないように */
     :root { 
         --primary: #B05A16; 
         --primary-light: rgba(176,90,22,0.80);
@@ -30,17 +31,13 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
     }
     .hidden { display: none !important; }
     .ls-row { display: flex; gap: 6px; margin-top: 8px; }
-    .ls-row > * + * { 
-        margin-left: 6px; 
-}
+    .ls-row > * + * { margin-left: 6px; }
     .ls-row button { flex: 1 1 0; min-width: 0; padding: 12px 4px; font-size: 0.95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     /* 聞き流しのときは、カードを上に詰める（上の空きは、フラッシュカードを片手でスワイプしやすくするためのもの） */
     #screen-study.listening { padding-top: 8px !important; }
     @media (max-width: 480px) {   /* 上の「11 / 100」と 3 つのボタンを 1 行に */
         #screen-study > div:first-child { flex-wrap: nowrap; gap: 4px; }
-        #screen-study > div:first-child > * + * { 
-                margin-left: 4px; 
-        }
+        #screen-study > div:first-child > * + * { margin-left: 4px; }
         #screen-study > div:first-child #progress-text { white-space: nowrap; font-size: 0.78rem; }
         #screen-study > div:first-child button { padding: 4px 7px !important; font-size: 0.72rem !important; white-space: nowrap; }
     }
@@ -87,9 +84,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
         gap: 6px;
     }
 
-    .flashcard > * + * { 
-        margin-top: 6px; 
-}
+    .flashcard > * + * { margin-top: 6px; }
     .word-text { font-size: 2.4rem; font-weight: 800; margin: 34px 0 6px 0; color: var(--primary); line-height: 1.1; word-break: break-word; cursor: pointer; }
     .meaning-text { font-size: 1.2rem; color: #333; margin-top: 8px; min-height: 1.5em; line-height: 1.4; font-weight: 500; }
     .badge-res { position: absolute; top: 17px; left: 50%; transform: translateX(-50%); white-space: nowrap; padding: 2px 9px; border-radius: 10px; font-size: 0.72rem; font-weight: bold; border: 1px solid transparent; }
@@ -115,16 +110,12 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
 
     .nav-controls { display: flex; gap: 8px; margin-bottom: 10px; width: 100%; }
 
-    .nav-controls > * + * { 
-        margin-left: 8px; 
-}
+    .nav-controls > * + * { margin-left: 8px; }
     .nav-btn { flex: 1; padding: 10px; background: #e9ecef; color: #495057; font-size: 0.85rem; }
 
     .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 5px; }
     .level-bar { display: flex; gap: 6px; margin-top: 10px; justify-content: center; }
-    .level-bar > * + * { 
-        margin-left: 6px; 
-}
+    .level-bar > * + * { margin-left: 6px; }
     .level-btn { width: 36px; height: 36px; border-radius: 50%; border: 2px solid #ced4da; background: white; color: #666; font-size: 0.9rem; display: flex; align-items: center; justify-content: center; }
     .level-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
 
@@ -155,9 +146,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
         gap: 8px;
         text-align:left;
     }
-    .note-area > * + * { 
-        margin-top: 8px; 
-}
+    .note-area > * + * { margin-top: 8px; }
     .note-title{
         font-size:0.85rem; font-weight:800; color:#333; display:flex; justify-content:space-between; align-items:center;
     }
@@ -175,9 +164,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
     .draw-toolbar{
         display:flex; gap:6px; flex-wrap:wrap; align-items:center;
     }
-    .draw-toolbar > * + * { 
-        margin-top: 6px; 
-}
+    .draw-toolbar > * + * { margin-top: 6px; }
     .tool-btn{
         padding:8px 10px;
         border-radius: 12px;
@@ -205,9 +192,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
         padding: 6px 10px;
         border-radius: 12px;
     }
-    .range > * + * { 
-        margin-left: 6px; 
-}
+    .range > * + * { margin-left: 6px; }
     .range input{ width: 120px; }
     .canvas-wrap{
         width:100%;
@@ -239,9 +224,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
             gap: 6px;
         }
 
-        .nav-controls > * + * { 
-                margin-left: 6px; 
-        }
+        .nav-controls > * + * { margin-left: 6px; }
         .nav-btn{
             padding: 6px 8px;               /* smaller vertical size */
             font-size: 0.8rem;
@@ -300,9 +283,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
     @media (max-width: 480px) {
         #screen-study{
         .note-area{ gap: 6px; }
-        .note-area > * + * { 
-                        margin-top: 6px; 
-                }
+        .note-area > * + * { margin-top: 6px; }
         .draw-toolbar{
             flex-wrap: nowrap;                /* one row */
             overflow-x: auto;                 /* allow horizontal scroll if too tight */
@@ -310,9 +291,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
             gap: 6px;
             padding-bottom: 2px;
         }
-        .draw-toolbar > * + * { 
-                        margin-top: 6px; 
-                }
+        .draw-toolbar > * + * { margin-top: 6px; }
         .tool-btn{ padding: 7px 9px; font-size: 0.82rem; border-radius: 12px; }
         .range-inline{
             background: rgba(0,0,0,0.03);
@@ -350,9 +329,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
 
     /* ===== Toolbar layout (stable on iPhone) ===== */
     .draw-toolbar{ display:flex; flex-direction:column; gap:8px; width:100%; }
-    .draw-toolbar > * + * { 
-                margin-top: 8px; 
-        }
+    .draw-toolbar > * + * { margin-top: 8px; }
     .tool-row{
         display:flex;
         gap:6px;
@@ -360,9 +337,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
         justify-content:space-between;
         flex-wrap:nowrap; /* always one row */
     }
-    .tool-row > * + * { 
-                margin-left: 6px; 
-        }
+    .tool-row > * + * { margin-left: 6px; }
     .tool-row .tool-btn{
         flex:1 1 0;
         min-width: 0;
@@ -377,18 +352,14 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
         justify-content:space-between;
         flex-wrap:nowrap; /* one row: colors + thickness */
     }
-    .option-row > * + * { 
-                margin-left: 10px; 
-        }
+    .option-row > * + * { margin-left: 10px; }
     .color-row{
         display:flex;
         gap:6px;
         align-items:center;
         flex:0 0 auto;
     }
-    .color-row > * + * { 
-                margin-left: 6px; 
-        }
+    .color-row > * + * { margin-left: 6px; }
     .range-inline{
         margin-left: 0;
         white-space: nowrap;
@@ -399,18 +370,14 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
     @media (max-width: 480px) {
         /* Keep two rows exactly */
         .draw-toolbar{ gap:8px; }
-        .draw-toolbar > * + * { 
-                        margin-top: 8px; 
-                }
+        .draw-toolbar > * + * { margin-top: 8px; }
         .tool-row .tool-btn{
             padding: 7px 6px;
             font-size: 0.82rem;
             line-height: 1.1;
         }
         .option-row{ gap:8px; }
-        .option-row > * + * { 
-                        margin-left: 8px; 
-                }
+        .option-row > * + * { margin-left: 8px; }
         .range-inline input{ width: 120px; }
         /* Prevent accidental vertical stacking */
         .tool-btn{ word-break: keep-all; }
@@ -431,9 +398,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
             font-size: 0.95rem;
         }
         .level-bar{ gap: 5px; margin-top: 8px; }
-        .level-bar > * + * { 
-                        margin-left: 5px; 
-                }
+        .level-bar > * + * { margin-left: 5px; }
         .level-btn{
             width: 32px;
             height: 32px;
@@ -464,9 +429,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
 
     /* ===== Fix toolbar layout on PC / iPad (match smartphone layout) ===== */
     #draw-toolbar.draw-toolbar { display: flex; flex-direction: column; gap: 8px; width: 100%; }
-    #draw-toolbar.draw-toolbar > * + * { 
-                margin-top: 8px; 
-        }
+    #draw-toolbar.draw-toolbar > * + * { margin-top: 8px; }
 
     /* 1st row: tools (always horizontal) */
     #draw-toolbar .tool-row{
@@ -478,9 +441,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
         justify-content: space-between;
         align-items: center;
     }
-    #draw-toolbar .tool-row > * + * { 
-                margin-left: 6px; 
-        }
+    #draw-toolbar .tool-row > * + * { margin-left: 6px; }
     #draw-toolbar .tool-row .tool-btn{
         flex: 1 1 0;
         min-width: 0;
@@ -498,9 +459,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
         align-items: center;
         justify-content: space-between;
     }
-    #draw-toolbar .option-row > * + * { 
-                margin-left: 10px; 
-        }
+    #draw-toolbar .option-row > * + * { margin-left: 10px; }
     #draw-toolbar .color-row{
         display: flex !important;
         flex-direction: row !important;
@@ -508,9 +467,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
         gap: 6px;
         align-items: center;
     }
-    #draw-toolbar .color-row > * + * { 
-                margin-left: 6px; 
-        }
+    #draw-toolbar .color-row > * + * { margin-left: 6px; }
 
     /* Make sure color controls don't stack vertically on desktop */
     #draw-toolbar .swatch{
@@ -549,9 +506,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
         width:100% !important;
         align-items:stretch !important;
     }
-    #draw-toolbar > * + * { 
-                margin-top: 8px; 
-        }
+    #draw-toolbar > * + * { margin-top: 8px; }
     #draw-toolbar > .tool-row{
         display:flex !important;
         flex-direction:row !important;
@@ -561,9 +516,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
         justify-content:space-between !important;
         align-items:center !important;
     }
-    #draw-toolbar > .tool-row > * + * { 
-                margin-left: 6px; 
-        }
+    #draw-toolbar > .tool-row > * + * { margin-left: 6px; }
     #draw-toolbar > .tool-row > .tool-btn{
         flex:1 1 0 !important;
         min-width:0 !important;
@@ -580,9 +533,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
         justify-content:space-between !important;
         align-items:center !important;
     }
-    #draw-toolbar > .option-row > * + * { 
-                margin-left: 10px; 
-        }
+    #draw-toolbar > .option-row > * + * { margin-left: 10px; }
     #draw-toolbar > .option-row > .color-row{
         display:flex !important;
         flex-direction:row !important;
@@ -590,9 +541,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
         gap:6px !important;
         align-items:center !important;
     }
-    #draw-toolbar > .option-row > .color-row > * + * { 
-                margin-left: 6px; 
-        }
+    #draw-toolbar > .option-row > .color-row > * + * { margin-left: 6px; }
     #draw-toolbar .swatch{ display:inline-block !important; }
     #draw-toolbar #customColor{ display:inline-block !important; }
 
@@ -604,9 +553,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
         white-space:nowrap !important;
         flex:0 0 auto !important;
     }
-    #draw-toolbar .range-inline > * + * { 
-                margin-left: 8px; 
-        }
+    #draw-toolbar .range-inline > * + * { margin-left: 8px; }
     #draw-toolbar .range-inline input{ width: 180px; }
 
     /* If the screen is narrow (tablet split view), allow horizontal scroll rather than wrapping */
@@ -2030,7 +1977,7 @@ function vbkRestoreUi() {
   });
 }
 // クラウドの単語データを読む。クラウドが空で、端末に単語があれば自動で保存する
-var APP_BUILD = '11-29f'; // 画面に出す版（どの版が動いているか確かめるため）
+var APP_BUILD = '11-29g'; // 画面に出す版（どの版が動いているか確かめるため）
 var cloudPullSeq = 0;
 function cloudPull(manual) {
   var key = cloudKey();
@@ -4906,6 +4853,34 @@ function isTextSelectableTarget(target) {
 }
 
 /* ===== Swipe (tap -> replay audio) ===== */
+// Mac などのトラックパッド：2 本指で横にスワイプしたら、次・前のカードへ（左へ払う＝次、右へ払う＝前。スマホのスワイプと同じ向き）
+// 慣性で続けて来る分では動かない（指を離して止まるまで 1 回だけ）
+(function () {
+  var sum = 0,
+    fired = false,
+    lastT = 0;
+  window.addEventListener('wheel', function (e) {
+    var study = document.getElementById('screen-study');
+    if (!study || !study.classList.contains('active') || e.ctrlKey) return;
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; // 縦のスクロールはそのまま
+    if (e.target.closest && (e.target.closest('textarea') || e.target.closest('input') || e.target.closest('canvas'))) return;
+    e.preventDefault(); // ブラウザの「戻る・進む」の動きにしない
+    var t = Date.now();
+    if (t - lastT > 350) {
+      sum = 0;
+      fired = false;
+    } // 新しいスワイプ
+    lastT = t;
+    if (fired) return;
+    sum += e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
+    if (Math.abs(sum) >= 80) {
+      fired = true;
+      manualMove(sum > 0 ? 1 : -1);
+    }
+  }, {
+    passive: false
+  });
+})();
 function setupSwipeHandlers() {
   var card = document.getElementById('card-area');
 

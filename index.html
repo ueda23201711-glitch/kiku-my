@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title id="page-title">My単語帳</title>
 <style>
+    html, body { overscroll-behavior-x: none; }   /* トラックパッドの横スワイプで、ブラウザの「戻る」にならないように */
     :root { 
         --primary: #B05A16; 
         --primary-light: #B05A16cc;
@@ -1462,7 +1463,7 @@ function vbkRestoreUi() {
     });
 }
 // クラウドの単語データを読む。クラウドが空で、端末に単語があれば自動で保存する
-const APP_BUILD = '11-29g';   // 画面に出す版（どの版が動いているか確かめるため）
+const APP_BUILD = '11-29h';   // 画面に出す版（どの版が動いているか確かめるため）
 let cloudPullSeq = 0;
 function cloudPull(manual) {
     const key = cloudKey();
@@ -2923,6 +2924,24 @@ function isTextSelectableTarget(target){
 }
 
 /* ===== Swipe (tap -> replay audio) ===== */
+// Mac などのトラックパッド：2 本指で横にスワイプしたら、次・前のカードへ（左へ払う＝次、右へ払う＝前。スマホのスワイプと同じ向き）
+// 慣性で続けて来る分では動かない（指を離して止まるまで 1 回だけ）
+(function () {
+    let sum = 0, fired = false, lastT = 0;
+    window.addEventListener('wheel', (e) => {
+        const study = document.getElementById('screen-study');
+        if (!study || !study.classList.contains('active') || e.ctrlKey) return;
+        if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;   // 縦のスクロールはそのまま
+        if (e.target.closest && (e.target.closest('textarea') || e.target.closest('input') || e.target.closest('canvas'))) return;
+        e.preventDefault();   // ブラウザの「戻る・進む」の動きにしない
+        const t = Date.now();
+        if (t - lastT > 350) { sum = 0; fired = false; }   // 新しいスワイプ
+        lastT = t;
+        if (fired) return;
+        sum += e.deltaMode === 1 ? e.deltaX * 16 : e.deltaX;
+        if (Math.abs(sum) >= 80) { fired = true; manualMove(sum > 0 ? 1 : -1); }
+    }, { passive: false });
+})();
 function setupSwipeHandlers() {
     const card = document.getElementById('card-area');
 
