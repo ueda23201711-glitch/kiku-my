@@ -9,6 +9,7 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title id="page-title">My単語帳</title>
 <style>
+    .kbd-hint { font-size: 0.85em; opacity: 0.85; margin-left: 2px; }
     html, body { overscroll-behavior-x: none; }   /* トラックパッドの横スワイプで、ブラウザの「戻る」にならないように */
     :root { 
         --primary: #B05A16; 
@@ -843,8 +844,8 @@ if (window.navigator.standalone === true && !/[?&]v=/.test(location.search)) { l
         <!-- Card Mode Controls -->
         <div id="controls-card">
             <div class="controls">
-                <button class="btn-success" onclick="answer(true)">わかる</button>
-                <button class="btn-danger" onclick="answer(false)">わからない</button>
+                <button class="btn-success" onclick="answer(true)" title="キーボードの ↑ でも押せます">わかる <span class="kbd-hint">↑</span></button>
+                <button class="btn-danger" onclick="answer(false)" title="キーボードの ↓ でも押せます">わからない <span class="kbd-hint">↓</span></button>
             </div>
             <div class="level-bar">
                 <button class="level-btn" onclick="setLevel(1)">1</button>
@@ -1977,7 +1978,7 @@ function vbkRestoreUi() {
   });
 }
 // クラウドの単語データを読む。クラウドが空で、端末に単語があれば自動で保存する
-var APP_BUILD = '11-29h'; // 画面に出す版（どの版が動いているか確かめるため）
+var APP_BUILD = '11-29i'; // 画面に出す版（どの版が動いているか確かめるため）
 var cloudPullSeq = 0;
 function cloudPull(manual) {
   var key = cloudKey();
@@ -5692,6 +5693,38 @@ function tsvUndoDo() {
     if (err) alert('端末では戻しましたが、クラウドへの保存に失敗しました（' + cloudErrText(err) + '）。');
   });
 }
+// フラッシュカードのキーボード操作：→ 次 ／ ← 前 ／ ↑ わかる ／ ↓ わからない ／ 1〜5 理解度
+document.addEventListener('keydown', function (e) {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  var t = e.target,
+    n = t && t.tagName;
+  if (n === 'INPUT' || n === 'TEXTAREA' || n === 'SELECT' || t && t.isContentEditable) return; // 入力中はふつうに
+  var st = document.getElementById('screen-study'),
+    pl = document.getElementById('pl-ov');
+  if (!st || !st.classList.contains('active') || pl && pl.style.display !== 'none' && pl.offsetParent) return;
+  if (!studyQueue || !studyQueue[currentIndex]) return;
+  var cardMode = function () {
+    var c = document.getElementById('controls-card');
+    return !!(c && c.offsetParent);
+  }();
+  var k = e.key;
+  if (k === 'ArrowRight') {
+    e.preventDefault();
+    manualMove(1);
+  } else if (k === 'ArrowLeft') {
+    e.preventDefault();
+    manualMove(-1);
+  } else if (cardMode && k === 'ArrowUp') {
+    e.preventDefault();
+    if (!e.repeat) answer(true);
+  } else if (cardMode && k === 'ArrowDown') {
+    e.preventDefault();
+    if (!e.repeat) answer(false);
+  } else if (cardMode && /^[1-5]$/.test(k) && !e.repeat) {
+    e.preventDefault();
+    setLevel(Number(k));
+  }
+});
 document.addEventListener('keydown', function (e) {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
   var t = e.target,
